@@ -32,7 +32,8 @@ Starter plan and above.
 
 | | |
 | --- | --- |
-| ![Live chat inbox in a Filament panel: conversation list and a reply](art/inbox.png) | ![A note only the team sees, next to the visitor's question](art/note.png) |
+| ![Live chat inbox in a Filament panel: the AI passed Emma's address change to the team, a teammate's note, and a reply](art/inbox.png) | ![Dark mode: a note only the team sees, next to the visitor's question](art/note.png) |
+| ![A notification on the dashboard when a visitor writes, with an Open button](art/toast.png) | |
 
 ## Install
 

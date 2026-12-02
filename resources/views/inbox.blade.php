@@ -209,6 +209,9 @@
                 if (c.mine) return this.strings.assigned_you
                 return c.assignee_id ? this.strings.assigned_other : this.strings.unassigned
             },
+            channelName(channel) {
+                return { line: 'LINE', whatsapp: 'WhatsApp', messenger: 'Messenger', instagram: 'Instagram', telegram: 'Telegram' }[channel] ?? channel
+            },
             label(message) {
                 if (message.from === 'visitor') return this.current?.name
                 if (message.from === 'ai') return message.name || this.strings.ai
@@ -246,7 +249,7 @@
                         <span class="hs-time" x-text="time(c.at)"></span>
                         <span class="hs-preview">
                             <span x-text="c.preview"></span>
-                            <span class="hs-pill" x-show="c.channel" x-text="c.channel"></span>
+                            <span class="hs-pill" x-show="c.channel" x-text="channelName(c.channel)"></span>
                             <span class="hs-pill is-ai" x-show="c.ai" x-text="strings.ai"></span>
                             <span class="hs-dot" x-show="c.waiting" :title="strings.waiting"></span>
                         </span>
@@ -296,10 +299,7 @@
                         </template>
                         <template x-if="m.from !== 'system'">
                             <div class="hs-msg" :class="{ 'is-team': m.from !== 'visitor', 'is-ai': m.from === 'ai', 'is-note': m.internal }">
-                                <div class="hs-bubble">
-                                    <span x-text="m.text"></span>
-                                    <span x-show="m.attachment" x-text="strings.file.replace(':name', m.attachment)" style="display: block; font-style: italic"></span>
-                                </div>
+                                <div class="hs-bubble"><span x-text="m.text"></span><span x-show="m.attachment" x-text="strings.file.replace(':name', m.attachment)" style="display: block; font-style: italic"></span></div>
                                 <div class="hs-meta">
                                     <span x-show="m.internal" x-text="strings.note + ' · '"></span><span x-text="label(m)"></span> · <span x-text="time(m.at)"></span>
                                 </div>
