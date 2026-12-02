@@ -28,7 +28,7 @@ class AdminPanelProvider extends PanelProvider
             ->pages([Dashboard::class])
             ->plugins([
                 HibiraPlugin::make()->databaseNotifications(),
-                HibiraSupportPlugin::make()->authorizeSettings(fn (User $user) => $user->email === 'owner@example.com'),
+                HibiraSupportPlugin::make()->authorize(fn (User $user) => $user->email !== 'guest@example.com'),
             ])
             ->middleware([
                 EncryptCookies::class,

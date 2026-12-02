@@ -34,6 +34,17 @@
         .hs-compose { display: flex; gap: 0.5rem; align-items: flex-end; padding: 0.75rem; border-top: 1px solid var(--hs-line) }
         .hs-input { flex: 1; resize: none; max-height: 10rem; padding: 0.5rem 0.75rem; border: 1px solid var(--hs-line); border-radius: 0.5rem; background: transparent; color: inherit; font-size: 0.875rem }
         .hs-empty { margin: auto; padding: 2rem; text-align: center; color: var(--hs-muted); font-size: 0.875rem; display: grid; gap: 0.75rem; justify-items: center }
+        .hs-msg.is-note .hs-bubble { background: #fef3c7; color: #78350f }
+        .dark .hs-msg.is-note .hs-bubble { background: #451a03; color: #fde68a }
+        .hs-dot { width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: #ef4444; flex: none }
+        .hs-modes { display: flex; gap: 0.25rem; padding: 0.5rem 0.75rem 0; font-size: 0.75rem }
+        .hs-mode { padding: 0.125rem 0.5rem; border-radius: 9999px; color: var(--hs-muted) }
+        .hs-mode[aria-pressed=true] { background: var(--hs-soft); color: inherit; font-weight: 600 }
+        .hs-compose.is-note .hs-input { background: #fffbeb }
+        .dark .hs-compose.is-note .hs-input { background: #1c1917 }
+        .hs-hint { margin-top: 0.5rem; font-size: 0.75rem; color: var(--hs-muted) }
+        .hs-error { padding: 0.5rem 0.75rem; font-size: 0.8125rem; color: #b91c1c }
+        .hs-more { padding: 0.5rem; text-align: center }
         .hs-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 1rem; padding: 0.75rem 1rem; border: 1px solid var(--hs-line, #e5e7eb); border-radius: 0.75rem; font-size: 0.875rem }
         .hs-back { display: none }
         @media (max-width: 767px) {
@@ -43,23 +54,48 @@
         }
     </style>
 
-    @if ($aiMode === 'off' && $settingsUrl)
+    @if ($state !== 'ready')
+        <x-filament::section>
+            <div style="display: grid; gap: 0.75rem; justify-items: start">
+                <strong>{{ __('hibira-support::support.'.$state.'_title') }}</strong>
+                <p style="font-size: 0.875rem">
+                    @if ($state === 'setup') {{ __('hibira-support::support.setup_body') }}
+                    @elseif ($state === 'upgrade') {{ __('hibira-support::support.upgrade') }}
+                    @else {{ $error }}
+                    @endif
+                </p>
+                @if ($state === 'setup')
+                    <x-filament::button tag="a" :href="$portal.'/developers'" target="_blank" icon="heroicon-o-key">{{ __('hibira-support::support.setup_action') }}</x-filament::button>
+                @elseif ($state === 'upgrade')
+                    <x-filament::button tag="a" :href="$portal.'/billing'" target="_blank" icon="heroicon-o-arrow-up-circle">{{ __('hibira-support::support.upgrade_action') }}</x-filament::button>
+                @else
+                    <x-filament::button tag="a" :href="request()->fullUrl()" color="gray" icon="heroicon-o-arrow-path">{{ __('hibira-support::support.retry') }}</x-filament::button>
+                @endif
+            </div>
+        </x-filament::section>
+    @else
+    @if (! $agent && $email)
         <div class="hs-banner">
-            <span>{{ __('hibira-support::support.ai_off') }}</span>
-            <x-filament::button tag="a" :href="$settingsUrl" size="sm" icon="heroicon-o-sparkles">
-                {{ __('hibira-support::support.set_up_ai') }}
-            </x-filament::button>
+            <span>{{ __('hibira-support::support.not_agent', ['email' => $email]) }}</span>
         </div>
     @endif
 
     <div
         x-data="{
             channel: @js($channel),
-            conversations: @js($conversations),
+            live: @js($live),
+            pollSeconds: @js($pollSeconds),
+            portal: @js($portal),
+            hasAgent: @js((bool) $agent),
+            conversations: @js($list['conversations']),
+            next: @js($list['next']),
+            error: null,
             filter: 'open',
             active: null,
+            current: null,
             messages: [],
             draft: '',
+            note: false,
             sending: false,
             typingAt: 0,
             timer: null,
@@ -77,10 +113,11 @@
                 }
                 if (! listen()) window.addEventListener('EchoLoaded', listen, { once: true })
 
-                // Without a connection, look for new messages now and then.
+                // Without a webhook, or while the connection is down, look for changes now and then.
                 this.timer = setInterval(() => {
-                    if (window.Echo?.connector?.pusher?.connection?.state !== 'connected') this.refresh()
-                }, 10000)
+                    if (document.hidden) return
+                    if (! this.live || window.Echo?.connector?.pusher?.connection?.state !== 'connected') this.refresh()
+                }, this.pollSeconds * 1000)
 
                 const wanted = new URLSearchParams(location.search).get('c')
                 if (wanted) this.open(wanted)
@@ -90,77 +127,92 @@
                 window.hibiraSupportActive = null
                 window.Echo?.private(this.channel).stopListening('.conversation', this.listener)
             },
-            get current() {
-                return this.conversations.find((c) => c.id === this.active) ?? null
-            },
             async refresh() {
-                this.conversations = await $wire.loadConversations(this.filter)
-                if (this.active) {
-                    const data = await $wire.openConversation(this.active)
-                    if (data) this.show(data)
-                }
+                await this.load()
+                if (this.active) this.show(await $wire.openConversation(this.active))
+            },
+            async load() {
+                const page = await $wire.loadConversations(this.filter)
+                this.error = page.error
+                if (page.error) return
+                this.conversations = page.conversations
+                this.next = page.next
+            },
+            async more() {
+                const page = await $wire.loadConversations(this.filter, this.next)
+                this.error = page.error
+                if (page.error) return
+                this.conversations.push(...page.conversations.filter((c) => ! this.conversations.some((o) => o.id === c.id)))
+                this.next = page.next
             },
             async setFilter(filter) {
                 this.filter = filter
-                this.conversations = await $wire.loadConversations(filter)
+                this.conversations = []
+                await this.load()
             },
             async changed(event) {
-                this.conversations = await $wire.loadConversations(this.filter)
-                if (event.id === this.active) {
-                    const data = await $wire.openConversation(this.active)
-                    if (data) this.show(data)
-                }
+                await this.load()
+                if (event.id === this.active) this.show(await $wire.openConversation(this.active))
             },
             async open(id) {
                 this.active = id
                 window.hibiraSupportActive = id
-                const data = await $wire.openConversation(id)
-                if (! data) return
-                this.show(data)
-                const item = this.conversations.find((c) => c.id === id)
-                if (item) item.unread = 0
+                this.show(await $wire.openConversation(id))
                 this.$nextTick(() => this.$refs.input?.focus())
             },
             show(data) {
+                if (! data || data.error) {
+                    this.error = data?.error ?? null
+                    return
+                }
+                this.error = null
+                if (data.conversation.id !== this.active) return
+                this.current = data.conversation
                 const index = this.conversations.findIndex((c) => c.id === data.conversation.id)
                 if (index >= 0) this.conversations[index] = data.conversation
-                else this.conversations.unshift(data.conversation)
+                const atBottom = ! this.$refs.messages || this.$refs.messages.scrollHeight - this.$refs.messages.scrollTop - this.$refs.messages.clientHeight < 80
+                const grew = data.messages.length !== this.messages.length
                 this.messages = data.messages
-                this.$nextTick(() => this.$refs.messages && (this.$refs.messages.scrollTop = this.$refs.messages.scrollHeight))
+                if (atBottom || grew) this.$nextTick(() => this.$refs.messages && (this.$refs.messages.scrollTop = this.$refs.messages.scrollHeight))
             },
             close() {
                 this.active = null
+                this.current = null
                 window.hibiraSupportActive = null
             },
             async send() {
-                const body = this.draft.trim()
-                if (! body || this.sending || ! this.active) return
+                const text = this.draft.trim()
+                if (! text || this.sending || ! this.active) return
                 this.sending = true
-                const message = await $wire.reply(this.active, body)
+                const data = await $wire.reply(this.active, text, this.note)
                 this.sending = false
-                if (! message) return
+                if (data.error) {
+                    this.error = data.error
+                    return
+                }
                 this.draft = ''
-                const data = await $wire.openConversation(this.active)
-                if (data) this.show(data)
+                this.show(data)
+                this.load()
             },
             typed() {
-                if (! this.active || Date.now() - this.typingAt < 3000) return
+                if (this.note || ! this.active || Date.now() - this.typingAt < 3000) return
                 this.typingAt = Date.now()
                 $wire.typing(this.active)
             },
-            useDraft() {
-                this.draft = this.current.ai_draft
-                this.$nextTick(() => this.$refs.input?.focus())
-            },
             async act(method) {
-                await $wire[method](this.active)
-                if (method === 'close') this.close()
-                await this.refresh()
+                this.show(await $wire[method](this.active))
+                await this.load()
+            },
+            status(c) {
+                if (c.status === 'closed') return this.strings.closed
+                if (c.ai) return this.strings.ai_answering
+                if (c.mine) return this.strings.assigned_you
+                return c.assignee_id ? this.strings.assigned_other : this.strings.unassigned
             },
             label(message) {
-                if (message.sender === 'visitor') return this.current?.name
-                if (message.sender === 'assistant') return this.strings.assistant
-                return message.author
+                if (message.from === 'visitor') return this.current?.name
+                if (message.from === 'ai') return message.name || this.strings.ai
+                return message.name
             },
             time(at) {
                 if (! at) return ''
@@ -172,15 +224,20 @@
         }"
         class="hs-inbox"
         :class="{ 'has-active': active }"
+        data-hibira-support-inbox
     >
         <aside class="hs-side">
             <div class="hs-tabs" role="tablist">
-                @foreach (['open', 'mine', 'closed'] as $tab)
-                    <button type="button" class="hs-tab" role="tab" :aria-selected="filter === @js($tab)" x-on:click="setFilter(@js($tab))">
-                        {{ __('hibira-support::support.filter_'.$tab) }}
-                    </button>
+                @foreach (\Hibira\FilamentSupport\Pages\Inbox::FILTERS as $tab)
+                    @if ($tab !== 'mine' || $agent)
+                        <button type="button" class="hs-tab" role="tab" :aria-selected="filter === @js($tab)" x-on:click="setFilter(@js($tab))">
+                            {{ __('hibira-support::support.filter_'.$tab) }}
+                        </button>
+                    @endif
                 @endforeach
             </div>
+
+            <p class="hs-error" x-show="error" x-text="error" role="alert"></p>
 
             <div class="hs-list">
                 <template x-for="c in conversations" :key="c.id">
@@ -189,13 +246,18 @@
                         <span class="hs-time" x-text="time(c.at)"></span>
                         <span class="hs-preview">
                             <span x-text="c.preview"></span>
-                            <span class="hs-pill is-ai" x-show="c.handled_by === 'assistant' && c.status === 'open'">AI</span>
-                            <span class="hs-badge" x-show="c.unread > 0" x-text="c.unread"></span>
+                            <span class="hs-pill" x-show="c.channel" x-text="c.channel"></span>
+                            <span class="hs-pill is-ai" x-show="c.ai" x-text="strings.ai"></span>
+                            <span class="hs-dot" x-show="c.waiting" :title="strings.waiting"></span>
                         </span>
                     </button>
                 </template>
 
-                <p class="hs-empty" x-show="conversations.length === 0">
+                <div class="hs-more" x-show="next">
+                    <x-filament::button size="xs" color="gray" x-on:click="more()">{{ __('hibira-support::support.load_more') }}</x-filament::button>
+                </div>
+
+                <p class="hs-empty" x-show="conversations.length === 0 && ! error">
                     {{ __('hibira-support::support.empty') }}
                 </p>
             </div>
@@ -206,69 +268,77 @@
                 <div class="hs-head">
                     <x-filament::icon-button class="hs-back" icon="heroicon-o-arrow-left" color="gray" x-on:click="close()" :label="__('hibira-support::support.back')" />
                     <div class="hs-head-who">
-                        <div class="hs-name" x-text="current.name"></div>
+                        <div class="hs-name">
+                            <span x-text="current.name"></span>
+                            <span x-show="current.verified" :title="strings.verified">✓</span>
+                        </div>
                         <div class="hs-sub">
                             <span x-text="current.email"></span>
                             <span x-show="current.email && current.page_url"> · </span>
                             <a x-show="current.page_url" :href="current.page_url" target="_blank" rel="noopener" class="underline" x-text="current.page_url"></a>
                         </div>
                     </div>
-                    <span class="hs-pill" :class="{ 'is-ai': current.handled_by === 'assistant' }" x-text="current.status === 'closed' ? strings.closed : (current.handled_by === 'assistant' ? strings.handled_ai : strings.handled_human)"></span>
+                    <span class="hs-pill" :class="{ 'is-ai': current.ai }" x-text="status(current)"></span>
                     <div class="hs-actions">
-                        <x-filament::icon-button icon="heroicon-o-user" color="gray" x-show="current.handled_by === 'assistant'" x-on:click="act('takeOver')" :tooltip="__('hibira-support::support.take_over')" :label="__('hibira-support::support.take_over')" />
-                        <x-filament::icon-button icon="heroicon-o-sparkles" color="gray" x-show="current.handled_by === 'human' && current.status === 'open'" x-on:click="act('handBack')" :tooltip="__('hibira-support::support.hand_back')" :label="__('hibira-support::support.hand_back')" />
+                        <x-filament::icon-button icon="heroicon-o-user-plus" color="gray" x-show="hasAgent && current.status === 'open' && ! current.mine" x-on:click="act('assignToMe')" :tooltip="__('hibira-support::support.assign_me')" :label="__('hibira-support::support.assign_me')" />
                         <x-filament::icon-button icon="heroicon-o-check-circle" color="gray" x-show="current.status === 'open'" x-on:click="act('close')" :tooltip="__('hibira-support::support.close')" :label="__('hibira-support::support.close')" />
+                        <x-filament::icon-button icon="heroicon-o-arrow-uturn-left" color="gray" x-show="current.status === 'closed'" x-on:click="act('reopen')" :tooltip="__('hibira-support::support.reopen')" :label="__('hibira-support::support.reopen')" />
+                        <x-filament::icon-button icon="heroicon-o-arrow-top-right-on-square" color="gray" tag="a" x-bind:href="portal + '/inbox/' + encodeURIComponent(current.id)" target="_blank" :tooltip="__('hibira-support::support.open_in_live_chat')" :label="__('hibira-support::support.open_in_live_chat')" />
                     </div>
                 </div>
             </template>
 
             <div class="hs-messages" x-ref="messages" x-show="current">
                 <template x-for="m in messages" :key="m.id">
-                    <div>
-                        <template x-if="m.sender === 'system'">
-                            <p class="hs-note" x-text="strings.handed_off"></p>
+                    <div style="display: contents">
+                        <template x-if="m.from === 'system'">
+                            <p class="hs-note" x-text="m.text"></p>
                         </template>
-                        <template x-if="m.sender !== 'system'">
-                            <div class="hs-msg" :class="{ 'is-team': m.sender !== 'visitor', 'is-ai': m.sender === 'assistant' }">
-                                <div class="hs-bubble" x-text="m.body"></div>
-                                <div class="hs-meta"><span x-text="label(m)"></span> · <span x-text="time(m.at)"></span></div>
+                        <template x-if="m.from !== 'system'">
+                            <div class="hs-msg" :class="{ 'is-team': m.from !== 'visitor', 'is-ai': m.from === 'ai', 'is-note': m.internal }">
+                                <div class="hs-bubble">
+                                    <span x-text="m.text"></span>
+                                    <span x-show="m.attachment" x-text="strings.file.replace(':name', m.attachment)" style="display: block; font-style: italic"></span>
+                                </div>
+                                <div class="hs-meta">
+                                    <span x-show="m.internal" x-text="strings.note + ' · '"></span><span x-text="label(m)"></span> · <span x-text="time(m.at)"></span>
+                                </div>
                             </div>
                         </template>
                     </div>
                 </template>
             </div>
 
-            <template x-if="current && current.ai_draft">
-                <div class="hs-draft">
-                    <strong>{{ __('hibira-support::support.suggested') }}</strong>
-                    <p x-text="current.ai_draft"></p>
-                    <div>
-                        <x-filament::button size="xs" color="gray" x-on:click="useDraft()" icon="heroicon-o-pencil-square">
-                            {{ __('hibira-support::support.use_suggestion') }}
-                        </x-filament::button>
-                    </div>
+            <div x-show="current">
+                <div class="hs-modes">
+                    <button type="button" class="hs-mode" :aria-pressed="! note" x-on:click="note = false">{{ __('hibira-support::support.reply_tab') }}</button>
+                    <button type="button" class="hs-mode" :aria-pressed="note" x-on:click="note = true">{{ __('hibira-support::support.note_tab') }}</button>
                 </div>
-            </template>
-
-            <form class="hs-compose" x-show="current" x-on:submit.prevent="send()">
-                <textarea
-                    x-ref="input"
-                    x-model="draft"
-                    rows="2"
-                    class="hs-input"
-                    placeholder="{{ __('hibira-support::support.placeholder') }}"
-                    x-on:input="typed()"
-                    x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); send() }"
-                ></textarea>
-                <x-filament::button type="submit" icon="heroicon-o-paper-airplane" x-bind:disabled="sending || ! draft.trim()">
-                    {{ __('hibira-support::support.send') }}
-                </x-filament::button>
-            </form>
+                <form class="hs-compose" :class="{ 'is-note': note }" x-on:submit.prevent="send()">
+                    <textarea
+                        x-ref="input"
+                        x-model="draft"
+                        rows="2"
+                        class="hs-input"
+                        :placeholder="note ? strings.note_placeholder : strings.placeholder"
+                        x-on:input="typed()"
+                        x-on:keydown.enter="if (! $event.shiftKey && ! $event.isComposing) { $event.preventDefault(); send() }"
+                    ></textarea>
+                    <x-filament::button type="submit" icon="heroicon-o-paper-airplane" x-bind:disabled="sending || ! draft.trim()">
+                        <span x-text="note ? strings.add_note : strings.send"></span>
+                    </x-filament::button>
+                </form>
+            </div>
 
             <div class="hs-empty" x-show="! current">
-                <x-filament::icon icon="heroicon-o-lifebuoy" class="h-10 w-10" />
+                <x-filament::icon icon="heroicon-o-chat-bubble-left-right" class="h-10 w-10" />
                 <span>{{ __('hibira-support::support.pick') }}</span>
             </div>
         </section>
     </div>
+
+    @if (! $live)
+        <p class="hs-hint">{{ __('hibira-support::support.not_live') }}</p>
+    @endif
+    @endif
 </x-filament-panels::page>

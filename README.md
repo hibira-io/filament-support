@@ -1,125 +1,125 @@
 # hibira-io/filament-support
 
-<img src="art/cover.jpg" alt="Live chat support for Filament" class="filament-hidden">
+<img src="art/cover.png" alt="Hibira Live Chat inbox in a Filament panel" class="filament-hidden">
 
 [![ci](https://github.com/hibira-io/filament-support/actions/workflows/ci.yml/badge.svg)](https://github.com/hibira-io/filament-support/actions/workflows/ci.yml)
 
-Live chat support for [Filament](https://filamentphp.com), on
-[Hibira](https://hibira.io).
+Answer your website's live chat from your [Filament](https://filamentphp.com)
+panel, with [Hibira Live Chat](https://chat.hibira.io/?utm_source=github&utm_medium=readme&utm_campaign=filament-support).
 
-Put a chat on your website with one script tag. An AI answers visitors
-first, with **your own API key**, from the knowledge you give it. When it is
-not sure, or the visitor asks for a person, the chat goes to your team, who
-answer from a live inbox in your Filament panel.
+Your team already works in the Filament admin all day. This plugin puts the
+Live Chat inbox there too, next to the orders and customers the questions are
+about, so nobody has to keep another tab open.
 
-- **Chat widget** for any website, Laravel or not. Messages arrive the moment
-  they are sent, over Hibira.
-- **Support inbox** in your panel: conversations update live, with an unread
-  badge and a notification anywhere in the panel when a visitor needs you.
-- **Bring your own AI**: OpenAI, Anthropic (Claude), Google Gemini, OpenRouter,
-  DeepSeek, or any OpenAI-compatible service such as Ollama. The key is stored
-  encrypted in your database and calls go straight from your server to the
-  provider.
-- **Three AI modes**: off, suggested replies your team checks and sends, or
-  automatic answers.
-- **Hands over to a person** when the AI is not sure, when the visitor asks
-  for one, and for refunds, payments, legal and security questions. Once
-  someone on your team replies, the AI stays out of that conversation.
-- **Keeps your AI bill in check** with limits per conversation, per visitor
-  and per day.
+- **Live inbox in your panel**: open, mine, unassigned and closed
+  conversations. New messages show up the moment a visitor sends them.
+- **Reply, add notes, assign, close**: replies go out under your own name,
+  notes stay inside the team.
+- **A notification anywhere in the panel** when a visitor writes, and a
+  badge with the number of visitors waiting.
+- **Everything Live Chat does keeps working**: the AI that answers first from
+  your help articles, translation both ways, LINE, WhatsApp, Messenger,
+  Instagram and Telegram chats, the mobile apps and the web inbox. The panel
+  is one more place to answer from.
+- **Nothing to migrate**: conversations live in Hibira Live Chat. There are no
+  tables and no queue jobs.
 - In English, 繁體中文, 简体中文, 日本語, 한국어, ไทย and Tiếng Việt.
 
-Supports Filament 3, 4 and 5. Conversations are stored in your own database;
-Hibira only delivers them live.
+Supports Filament 3, 4 and 5. Answering from the panel is on Live Chat's
+Starter plan and above.
 
 ## Screenshots
 
-The chat on your website: the AI answers, then hands a refund question to your team.
-
-![Chat widget on a website](art/widget.jpg)
-
-The support inbox in your Filament panel, live.
-
-![Support inbox in a Filament panel](art/inbox.jpg)
+| | |
+| --- | --- |
+| ![Live chat inbox in a Filament panel: conversation list and a reply](art/inbox.png) | ![A note only the team sees, next to the visitor's question](art/note.png) |
 
 ## Install
 
 ```sh
 composer require hibira-io/filament-support
-php artisan hibira:install
-php artisan migrate
 ```
 
-`hibira:install` (from [hibira-io/laravel](https://github.com/hibira-io/laravel))
-adds the `HIBIRA_*` settings to `.env`. Copy the app ID, key and secret from
-your app page on [hibira.io/portal](https://hibira.io/portal) (the free plan
-needs no card), and check them with `php artisan hibira:check`.
+1. **Live Chat API key.** In Hibira Live Chat, open
+   [Settings › Developers](https://hibira.io/portal/live-chat/developers) and
+   create a key. Use an **admin** key if you want the next step to set up the
+   webhook for you; a read and write key is enough for the inbox itself. Add
+   it to `.env`:
 
-Add both plugins to your panel. `HibiraPlugin` from
-[hibira-io/filament](https://github.com/hibira-io/filament) connects the
-panel to Hibira; `HibiraSupportPlugin` adds the inbox.
+   ```dotenv
+   HIBIRA_LIVECHAT_KEY=lck_...
+   ```
 
-```php
-use Hibira\Filament\HibiraPlugin;
-use Hibira\FilamentSupport\HibiraSupportPlugin;
+2. **Live updates.** The inbox shows new messages instantly through
+   [Hibira Realtime](https://hibira.io). Set up hibira-io/laravel
+   (`php artisan hibira:install` adds the `HIBIRA_*` keys; the free plan needs
+   no card), then point a Live Chat webhook at your app:
 
-public function panel(Panel $panel): Panel
-{
-    return $panel
-        // ...
-        ->plugins([
-            HibiraPlugin::make(),
-            HibiraSupportPlugin::make(),
-        ]);
-}
-```
+   ```sh
+   php artisan hibira-support:webhook
+   ```
 
-Then open **Support inbox → Set up AI** in your panel, choose a provider,
-paste your API key and your FAQ, and try a question.
+   It creates the webhook for `APP_URL/hibira-support/webhook` and prints the
+   signing secret for `.env`:
 
-## Add the chat to your website
+   ```dotenv
+   HIBIRA_LIVECHAT_WEBHOOK_SECRET=lcwh_...
+   ```
 
-In a Blade layout of the same Laravel app:
+   Hibira only calls public `https://` addresses. In local development, skip
+   this step: the inbox then checks for new messages every few seconds.
+
+3. **Add the plugins** to your panel. `HibiraPlugin` from
+   [hibira-io/filament](https://github.com/hibira-io/filament) connects the
+   panel to Hibira Realtime; `HibiraSupportPlugin` adds the inbox.
+
+   ```php
+   use Hibira\Filament\HibiraPlugin;
+   use Hibira\FilamentSupport\HibiraSupportPlugin;
+
+   public function panel(Panel $panel): Panel
+   {
+       return $panel
+           // ...
+           ->plugins([
+               HibiraPlugin::make(),
+               HibiraSupportPlugin::make(),
+           ]);
+   }
+   ```
+
+Each person answers as the Live Chat agent with the same email address.
+Invite your team under Settings › Team in Live Chat; someone who isn't an
+agent yet still can answer, under the name of whoever made the API key.
+
+## Put the chat on your website
+
+The chat itself comes from [hibira-io/laravel-live-chat](https://github.com/hibira-io/laravel-live-chat),
+installed with this plugin. In a Blade layout:
 
 ```blade
-<x-hibira-support::widget />
+<x-hibira-live-chat />
 ```
 
-On any other site, paste this before `</body>`, with your app's URL:
-
-```html
-<script src="https://your-app.example/hibira-support/widget.js" async></script>
-```
-
-For signed-in customers you can pass their name and email, so your team sees
-who they are:
-
-```html
-<script src="https://your-app.example/hibira-support/widget.js" data-name="Ada" data-email="ada@example.com" async></script>
-```
-
-When the website is on a different domain from your Laravel app, allow it in
-two places:
-
-1. `.env`: `HIBIRA_SUPPORT_ORIGINS=https://www.example.com,https://example.com`
-2. Your Hibira app page → **Allowed origins**: the same sites.
+Set `HIBIRA_LIVECHAT_WORKSPACE=ws_...` (Settings › Widget in Live Chat). Signed-in users
+show up in the inbox under their own name; see that package's README for
+verified visitors, the middleware and Inertia. On a site that isn't Laravel,
+paste the snippet from Settings › Widget.
 
 ## Options
 
 ```php
 HibiraSupportPlugin::make()
-    // Who may answer visitors (default: everyone who can use the panel).
+    // Who may answer chats (default: everyone who can use the panel).
     ->authorize(fn (User $user) => $user->is_support)
-    // Who may change the AI settings and the API key (default: same as above).
-    ->authorizeSettings(fn (User $user) => $user->is_admin)
     ->navigationGroup('Support')
     ->navigationSort(2)
-    // Turn off the in-panel notification when a visitor needs the team.
+    // Turn off the in-panel notification when a visitor writes.
     ->toasts(false);
 ```
 
-Publish the config to change the URL path, the limits on AI answers, or to
-hide the "Powered by Hibira" link:
+Publish the config to change the webhook path or how often the inbox checks
+without a webhook:
 
 ```sh
 php artisan vendor:publish --tag=hibira-support-config
@@ -127,37 +127,43 @@ php artisan vendor:publish --tag=hibira-support-config
 
 | Setting | Default |
 | --- | --- |
-| `limits.ai_replies_per_conversation` | 8 |
-| `limits.ai_replies_per_ip_per_10_minutes` | 6 |
-| `limits.ai_replies_per_ip_per_day` | 30 |
-| `limits.conversations_per_ip_per_hour` | 10 |
-| `limits.messages_per_minute` | 20 |
-| `powered_by` (`HIBIRA_SUPPORT_POWERED_BY`) | `true` |
+| `key` (`HIBIRA_LIVECHAT_KEY`) | none |
+| `webhook_secret` (`HIBIRA_LIVECHAT_WEBHOOK_SECRET`) | none |
+| `webhook_path` (`HIBIRA_SUPPORT_WEBHOOK_PATH`) | `hibira-support/webhook` |
+| `poll_seconds` | `10` |
 
-The daily cap on AI answers is set on the settings page.
+## How it works
 
-## Queues
+- The inbox reads and writes conversations with Live Chat's
+  [REST API](https://chat.hibira.io/docs#api), from your server. The key
+  never reaches the browser.
+- Live Chat's webhook tells your app when a conversation changes. The plugin
+  checks its signature and passes the conversation's ID on to a private
+  Hibira Realtime channel that only people allowed to answer can join; the
+  inbox then reads the conversation again.
+- Without a webhook, or while the connection is down, the inbox checks every
+  few seconds.
 
-AI answers run in a queued job. With a queue worker running they wait two
-seconds, so several quick messages get one answer. Without one
-(`QUEUE_CONNECTION=sync`) they run right after the visitor's request is
-answered.
+## Upgrading from 0.x
 
-## How it uses Hibira
-
-- Each conversation has its own private channel. The visitor's browser is
-  allowed onto it with the conversation's token, which only that browser
-  has.
-- The inbox listens on a private channel that only panel users can join.
-- Events carry the message when it fits in Hibira's message size limit, and
-  otherwise just its ID, so the browser fetches it.
-- If the connection drops, the widget and the inbox fall back to polling.
+1.0 answers chats from Hibira Live Chat instead of storing them itself.
+The chat widget, the AI with your own API key and the settings page are
+gone: Live Chat has its own widget and AI. `<x-hibira-support::widget />`
+still works and now shows the Live Chat widget. The tables from 0.x are left
+as they were; drop `hibira_support_*` when you no longer need the old
+conversations.
 
 ## Testing
 
 ```sh
 composer test
 ```
+
+## 中文摘要
+
+在 Filament 後台直接回覆 Hibira Live Chat 的對話。收件匣有進行中、我的、未指派、已結案四個分頁，訪客一傳訊息就即時出現；可以回覆、寫只有團隊看得到的備註、指派給自己、結案。後台任何頁面都會跳出新訊息通知，選單上顯示等待回覆的人數。Live Chat 的 AI、雙向翻譯、LINE／WhatsApp 等管道照常運作，後台只是多一個回覆的地方。對話存在 Hibira Live Chat，不用建資料表。支援 Filament 3、4、5；在後台回覆需要 Live Chat Starter 以上方案。
+
+安裝：`composer require hibira-io/filament-support`，在 `.env` 設定 `HIBIRA_LIVECHAT_KEY`，執行 `php artisan hibira-support:webhook` 設定即時更新，再把 `HibiraPlugin` 和 `HibiraSupportPlugin` 加到 panel。
 
 ## License
 

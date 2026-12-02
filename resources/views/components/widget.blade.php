@@ -1,1 +1,2 @@
-<script src="{{ route('hibira-support.widget') }}" async></script>
+{{-- Kept from 0.x: the chat now comes from Hibira Live Chat (hibira-io/laravel-live-chat). --}}
+<x-hibira-live-chat {{ $attributes }} />
