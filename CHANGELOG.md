@@ -22,6 +22,10 @@ Hibira Live Chat instead of your database.
   hibira-io/laravel-live-chat.
 - Works with hibira-io/filament up to 0.9 and hibira-io/laravel up to 0.7.
 
+Upgrading from 0.x: set `HIBIRA_LIVECHAT_KEY`, run
+`php artisan hibira-support:webhook` and add its secret to `.env`, and drop
+the `hibira_support_*` tables once you no longer need the old conversations.
+
 ## 0.1.2
 
 - Works with hibira-io/filament 0.3 as well as 0.2, so `composer require`
