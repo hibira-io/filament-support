@@ -16,11 +16,6 @@ class FakeRealtime extends Realtime
         $this->sent[] = compact('channel', 'event', 'data');
     }
 
-    public function authorize(string $channel, string $socketId): array
-    {
-        return ['auth' => 'pk_test:signed:'.$channel.':'.$socketId];
-    }
-
     /** @return list<array{channel: string, event: string, data: array<string, mixed>}> */
     public function on(string $channel, ?string $event = null): array
     {

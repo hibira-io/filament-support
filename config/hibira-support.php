@@ -3,52 +3,39 @@
 return [
 
     /*
-    | Where the chat widget's endpoints live: /hibira-support/widget.js and
-    | the visitor API next to it.
+    | A Live Chat API key with write access (lck_…), from Settings ›
+    | Developers in Hibira Live Chat
+    | (https://hibira.io/portal/live-chat/developers). Keep it server side.
     */
-    'path' => env('HIBIRA_SUPPORT_PATH', 'hibira-support'),
+    'key' => env('HIBIRA_LIVECHAT_KEY'),
 
     /*
-    | Sites allowed to show the widget, as origins such as
-    | https://www.example.com. Your app's own URL is always allowed. Add the
-    | same origins to "Allowed origins" on your Hibira app page.
+    | The signing secret (lcwh_…) of the webhook endpoint that points at
+    | this app, so new messages show up in the inbox the moment they arrive.
+    | `php artisan hibira-support:webhook` creates the endpoint and prints
+    | it. Without it the inbox checks for new messages every few seconds.
     */
-    'allowed_origins' => array_values(array_filter(array_map('trim', explode(',', (string) env('HIBIRA_SUPPORT_ORIGINS', ''))))),
+    'webhook_secret' => env('HIBIRA_LIVECHAT_WEBHOOK_SECRET'),
 
     /*
-    | Limits that keep a visitor, or a script pretending to be one, from
-    | running up your AI bill. When one is reached the conversation goes to
-    | your team.
+    | Where Hibira sends the webhooks: https://your-app.example/{path}.
     */
-    'limits' => [
-        'conversations_per_ip_per_hour' => 10,
-        'messages_per_minute' => 20,
-        'ai_replies_per_conversation' => 8,
-        'ai_replies_per_ip_per_10_minutes' => 6,
-        'ai_replies_per_ip_per_day' => 30,
-    ],
+    'webhook_path' => env('HIBIRA_SUPPORT_WEBHOOK_PATH', 'hibira-support/webhook'),
 
     /*
-    | How much of the conversation and of your knowledge text is sent to the
-    | AI with each question, in characters.
+    | Seconds between checks for new messages when no webhook is set up, or
+    | while the live connection is down.
     */
-    'history_characters' => 16000,
-
-    'knowledge_characters' => 60000,
-
-    'message_characters' => 2000,
+    'poll_seconds' => 10,
 
     /*
-    | Seconds to wait after a visitor's message before the AI answers, so
-    | several quick messages get one answer. Used when a queue is running.
+    | Where the Live Chat API runs.
     */
-    'answer_delay' => 2,
+    'api' => env('HIBIRA_LIVECHAT_API', 'https://api.hibira.io/live-chat/v1'),
 
     /*
-    | Shows a small "Powered by Hibira" link under the chat.
+    | Where Live Chat's own settings live, linked from the inbox.
     */
-    'powered_by' => (bool) env('HIBIRA_SUPPORT_POWERED_BY', true),
-
-    'pusher_js' => env('HIBIRA_SUPPORT_PUSHER_JS', 'https://cdn.jsdelivr.net/npm/pusher-js@8.4.0/dist/web/pusher.min.js'),
+    'portal' => env('HIBIRA_LIVECHAT_PORTAL', 'https://hibira.io/portal/live-chat'),
 
 ];

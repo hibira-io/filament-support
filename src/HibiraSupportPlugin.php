@@ -10,15 +10,14 @@ use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
 use Hibira\Filament\Presence;
 use Hibira\FilamentSupport\Pages\Inbox;
-use Hibira\FilamentSupport\Pages\SupportSettings;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Broadcast;
 
 /**
- * Adds the support inbox and the AI settings page to a Filament panel.
+ * Adds the Hibira Live Chat inbox to a Filament panel.
  *
  * Use it next to HibiraPlugin from hibira-io/filament, which connects the
- * panel to Hibira.
+ * panel to Hibira Realtime for live updates.
  */
 class HibiraSupportPlugin implements Plugin
 {
@@ -32,8 +31,6 @@ class HibiraSupportPlugin implements Plugin
     protected bool $hasToasts = true;
 
     protected ?Closure $authorizeUsing = null;
-
-    protected ?Closure $authorizeSettingsUsing = null;
 
     public static function make(): static
     {
@@ -65,7 +62,7 @@ class HibiraSupportPlugin implements Plugin
         return $this;
     }
 
-    /** Shows a notification anywhere in the panel when a visitor writes. */
+    /** Shows a notification anywhere in the panel when a visitor writes (needs the webhook). */
     public function toasts(bool $condition = true): static
     {
         $this->hasToasts = $condition;
@@ -77,14 +74,6 @@ class HibiraSupportPlugin implements Plugin
     public function authorize(?Closure $callback): static
     {
         $this->authorizeUsing = $callback;
-
-        return $this;
-    }
-
-    /** Who may change the AI settings and the API key. Same as authorize(), by default. */
-    public function authorizeSettings(?Closure $callback): static
-    {
-        $this->authorizeSettingsUsing = $callback;
 
         return $this;
     }
@@ -104,20 +93,11 @@ class HibiraSupportPlugin implements Plugin
         return $user !== null && ($this->authorizeUsing === null || (bool) ($this->authorizeUsing)($user));
     }
 
-    public function canManageSettings(?Authenticatable $user): bool
-    {
-        if (! $this->canAnswer($user)) {
-            return false;
-        }
-
-        return $this->authorizeSettingsUsing === null || (bool) ($this->authorizeSettingsUsing)($user);
-    }
-
     public function register(Panel $panel): void
     {
         static::$panels[$panel->getId()] = true;
 
-        $panel->pages([Inbox::class, SupportSettings::class]);
+        $panel->pages([Inbox::class]);
 
         // Authorized on /broadcasting/auth, outside the panel, so registered for every request.
         app()->booted(function () use ($panel) {
@@ -131,7 +111,7 @@ class HibiraSupportPlugin implements Plugin
 
     public function boot(Panel $panel): void
     {
-        if (! $this->hasToasts || blank(config('hibira.key'))) {
+        if (! $this->hasToasts || blank(config('hibira.key')) || blank(config('hibira-support.webhook_secret'))) {
             return;
         }
 

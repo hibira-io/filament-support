@@ -3,7 +3,6 @@
 namespace Hibira\FilamentSupport\Tests;
 
 use Hibira\Filament\HibiraFilamentServiceProvider;
-use Hibira\FilamentSupport\Models\Setting;
 use Hibira\FilamentSupport\Realtime;
 use Hibira\FilamentSupport\SupportServiceProvider;
 use Hibira\FilamentSupport\Tests\Fixtures\AdminPanelProvider;
@@ -66,7 +65,8 @@ abstract class TestCase extends Orchestra
         $app['config']->set('hibira.app_id', '1001');
         $app['config']->set('hibira.key', 'pk_test');
         $app['config']->set('hibira.secret', 'sk_test');
-        $app['config']->set('hibira-support.allowed_origins', ['https://www.example.com']);
+        $app['config']->set('hibira-support.key', 'lck_ws_test.secret');
+        $app['config']->set('hibira-support.webhook_secret', 'lcwh_test');
     }
 
     protected function defineDatabaseMigrations()
@@ -88,28 +88,28 @@ abstract class TestCase extends Orchestra
             $table->timestamp('read_at')->nullable();
             $table->timestamps();
         });
-
-        (require __DIR__.'/../database/migrations/2026_10_31_000000_create_hibira_support_tables.php')->up();
     }
 
-    /** @param  array<string, mixed>  $attributes */
-    protected function aiSettings(array $attributes = []): Setting
+    /** @return array<string, mixed> a conversation as the Live Chat API returns it */
+    protected function conversation(array $attributes = []): array
     {
-        return Setting::query()->create($attributes + [
-            'ai_mode' => Setting::AUTO,
-            'provider' => 'openai',
-            'model' => 'gpt-5-mini',
-            'api_key' => 'sk-test-1234',
-            'knowledge' => 'Shipping takes 2-3 days.',
-            'daily_limit' => 200,
-        ]);
+        return array_replace_recursive([
+            'id' => 'c_1',
+            'visitor_id' => 'v_1',
+            'visitor' => ['name' => 'Mia', 'email' => 'mia@example.com', 'page' => 'https://shop.example/pricing'],
+            'status' => 'open',
+            'last_message_at' => '2026-12-02T01:00:00Z',
+            'last_preview' => 'Do you ship to Osaka?',
+            'last_from' => 'visitor',
+        ], $attributes);
     }
 
-    /** @return array{0: string, 1: string} conversation id and token */
-    protected function startConversation(string $body = 'Hello', array $headers = []): array
+    /** @return list<array<string, mixed>> */
+    protected function agents(): array
     {
-        $response = $this->postJson('/hibira-support/conversations', ['body' => $body, 'locale' => 'zh-TW'], $headers)->assertCreated();
-
-        return [$response->json('id'), $response->json('token')];
+        return [
+            ['id' => 'ag_owner', 'name' => 'Owner', 'email' => 'owner@example.com', 'role' => 'owner'],
+            ['id' => 'ag_ada', 'name' => 'Ada', 'email' => 'ADA@example.com', 'role' => 'agent'],
+        ];
     }
 }
