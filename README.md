@@ -11,29 +11,49 @@ Your team already works in the Filament admin all day. This plugin puts the
 Live Chat inbox there too, next to the orders and customers the questions are
 about, so nobody has to keep another tab open.
 
-- **Live inbox in your panel**: open, mine, unassigned and closed
-  conversations. New messages show up the moment a visitor sends them.
-- **Reply, add notes, assign, close**: replies go out under your own name,
-  notes stay inside the team.
-- **A notification anywhere in the panel** when a visitor writes, and a
-  badge with the number of visitors waiting.
-- **Everything Live Chat does keeps working**: the AI that answers first from
-  your help articles, translation both ways, LINE, WhatsApp, Messenger,
-  Instagram and Telegram chats, the mobile apps and the web inbox. The panel
-  is one more place to answer from.
-- **Nothing to migrate**: conversations live in Hibira Live Chat. There are no
-  tables and no queue jobs.
-- In English, 繁體中文, 简体中文, 日本語, 한국어, ไทย and Tiếng Việt.
-
 Supports Filament 3, 4 and 5. Answering from the panel is on Live Chat's
 Starter plan and above.
 
-## Screenshots
+## Features
 
-| | |
-| --- | --- |
-| ![Live chat inbox in a Filament panel: the AI passed Emma's address change to the team, a teammate's note, and a reply](art/inbox.png) | ![Dark mode: a note only the team sees, next to the visitor's question](art/note.png) |
-| ![A notification on the dashboard when a visitor writes, with an Open button](art/toast.png) | |
+### A live inbox in your panel
+
+Open, mine, unassigned and closed conversations, with the visitor's name,
+email and the page they were on. New messages show up the moment a visitor
+sends them, and replies go out under your own name.
+
+![Live chat inbox in a Filament panel: the AI passed Emma's address change to the team, a teammate's note, and a reply](art/inbox.png)
+
+### Notes only your team sees
+
+Switch the composer to **Note** to leave context for a teammate next to the
+visitor's question. Assign a conversation to yourself, close it, reopen it,
+or open it in Hibira Live Chat.
+
+![Dark mode: a note only the team sees, next to the visitor's question](art/note.png)
+
+### Never miss a visitor
+
+A notification shows up anywhere in the panel when a visitor writes, with a
+button that opens the conversation. The menu badge counts the visitors
+waiting for an answer.
+
+![A notification on the dashboard when a visitor writes, with an Open button](art/toast.png)
+
+### Everything Live Chat does keeps working
+
+The AI that answers first from your help articles, translation both ways,
+LINE, WhatsApp, Messenger, Instagram and Telegram chats, the mobile apps and
+the web inbox. The panel is one more place to answer from.
+
+### Nothing to migrate
+
+Conversations live in Hibira Live Chat. There are no tables and no queue
+jobs, and the API key stays on your server.
+
+### Seven languages
+
+English, 繁體中文, 简体中文, 日本語, 한국어, ไทย and Tiếng Việt.
 
 ## Install
 

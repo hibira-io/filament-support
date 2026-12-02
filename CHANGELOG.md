@@ -20,7 +20,7 @@ Hibira Live Chat instead of your database.
   the settings page and the database tables (0.x tables are left in place).
   `<x-hibira-support::widget />` now renders the Live Chat widget from
   hibira-io/laravel-live-chat.
-- Works with hibira-io/filament up to 0.8 and hibira-io/laravel up to 0.7.
+- Works with hibira-io/filament up to 0.9 and hibira-io/laravel up to 0.7.
 
 ## 0.1.2
 
